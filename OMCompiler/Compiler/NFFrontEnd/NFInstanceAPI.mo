@@ -196,6 +196,11 @@ uniontype InstanceTree
     String name;
   end BUILTIN_BASE_CLASS;
 
+  record PARTIAL_CLASS
+    "A class that --instanceAPIDepth leaves out."
+    InstNode node;
+  end PARTIAL_CLASS;
+
   record EMPTY
   end EMPTY;
 end InstanceTree;
@@ -681,6 +686,7 @@ end parseModifier;
 function buildInstanceTree
   input InstNode node;
   input Boolean isDerived = false;
+  input Integer depth = 0 "The number of components between the root class and node.";
   output InstanceTree tree;
 protected
   InstNode cls_node;
@@ -701,16 +707,16 @@ algorithm
   tree := match (cls, cls_tree)
     case (Class.EXPANDED_DERIVED(), _)
       algorithm
-        elems := {buildInstanceTree(cls.baseClass, isDerived = true)};
+        elems := {buildInstanceTree(cls.baseClass, isDerived = true, depth = depth)};
       then
         InstanceTree.CLASS(node, elems, isDerived);
 
     case (_, ClassTree.INSTANTIATED_TREE())
       algorithm
-        elems := buildInstanceTreeElements(InstNode.definition(cls_node), cls_tree);
+        elems := buildInstanceTreeElements(InstNode.definition(cls_node), cls_tree, depth);
 
         if InstNode.isRootClass(node) then
-          elems := buildInstanceTreeGeneratedInners(cls_tree, elems);
+          elems := buildInstanceTreeGeneratedInners(cls_tree, elems, depth);
         end if;
       then
         InstanceTree.CLASS(node, elems, isDerived);
@@ -729,6 +735,7 @@ end buildInstanceTree;
 function buildInstanceTreeElements
   input SCode.Element classDefinition;
   input ClassTree classTree;
+  input Integer depth;
   output list<InstanceTree> elements = {};
 protected
   list<SCode.Element> scode_elems;
@@ -751,7 +758,7 @@ algorithm
     elements := match e
       case SCode.Element.EXTENDS()
         algorithm
-          tree := buildInstanceTree(exts[ext_index], isDerived = true);
+          tree := buildInstanceTree(exts[ext_index], isDerived = true, depth = depth);
           ext_index := ext_index + 1;
         then
           tree :: elements;
@@ -783,7 +790,7 @@ algorithm
           //  comp_index :: local_comps := local_comps;
           //end while;
 
-          tree := buildInstanceTreeComponent(node);
+          tree := buildInstanceTreeComponent(node, depth + 1);
           elements := tree :: elements;
 
           if not listEmpty(local_comps) then
@@ -802,6 +809,7 @@ end buildInstanceTreeElements;
 function buildInstanceTreeGeneratedInners
   input ClassTree classTree;
   input list<InstanceTree> elements;
+  input Integer depth;
   output list<InstanceTree> outElements;
 protected
   array<Mutable<InstNode>> comps;
@@ -811,7 +819,7 @@ algorithm
 
   for i in arrayLength(comps):-1:1 loop
     if InstNode.isGeneratedInner(Mutable.access(comps[i])) then
-      elems := buildInstanceTreeComponent(Mutable.access(comps[i])) :: elems;
+      elems := buildInstanceTreeComponent(Mutable.access(comps[i]), depth + 1) :: elems;
     else
       break;
     end if;
@@ -826,6 +834,7 @@ end buildInstanceTreeGeneratedInners;
 
 function buildInstanceTreeComponent
   input InstNode node;
+  input Integer depth;
   output InstanceTree tree;
 protected
   InstNode inner_node, cls_node;
@@ -838,8 +847,10 @@ algorithm
 
   if InstNode.isEmpty(cls_node) then
     cls := InstanceTree.EMPTY();
+  elseif isBelowInstanceDepth(inner_node, cls_node, depth) then
+    cls := InstanceTree.PARTIAL_CLASS(cls_node);
   else
-    cls := buildInstanceTree(cls_node);
+    cls := buildInstanceTree(cls_node, depth = depth);
   end if;
 
   if InstNode.isComponent(inner_node) then
@@ -851,6 +862,35 @@ algorithm
 
   tree := InstanceTree.COMPONENT(node, opt_binding, cls);
 end buildInstanceTreeComponent;
+
+function isBelowInstanceDepth
+  "True if the class of a component is left out of the instance tree because of
+   --instanceAPIDepth, in which case the component only gets the name and the
+   restriction of its class. A diagram and the parameter dialog of one of its components read
+   connectors, types and the records of parameters at any depth, so those are
+   always kept."
+  input InstNode component;
+  input InstNode cls;
+  input Integer depth;
+  output Boolean below;
+protected
+  Integer limit = Flags.getConfigInt(Flags.INSTANCE_API_DEPTH);
+algorithm
+  if limit <= 0 or depth <= limit then
+    below := false;
+    return;
+  end if;
+
+  below := match InstNode.restriction(cls)
+    case Restriction.MODEL() then true;
+    case Restriction.BLOCK() then true;
+    case Restriction.CLASS() then true;
+    case Restriction.RECORD()
+      then not InstNode.isComponent(component) or
+           Component.variability(InstNode.component(component)) > Variability.PARAMETER;
+    else false;
+  end match;
+end isBelowInstanceDepth;
 
 function dumpJSONInstanceTree
   input InstanceTree tree;
@@ -1258,9 +1298,22 @@ algorithm
     case (_, Type.ENUMERATION()) then dumpJSONEnumType(cls, node);
     case (_, Type.UNKNOWN()) then dumpJSONSCodeElementType(InstNode.definition(node));
     case (InstanceTree.CLASS(), _) then dumpJSONInstanceTree(cls, node, isDeleted = isDeleted);
+    case (InstanceTree.PARTIAL_CLASS(), _) then dumpJSONPartialClass(cls.node);
     else dumpJSONTypeName(ty);
   end match;
 end dumpJSONComponentType;
+
+function dumpJSONPartialClass
+  input InstNode cls;
+  output JSON json = JSON.makeNull();
+protected
+  InstNode node = InstNode.resolveOuter(cls);
+algorithm
+  json := JSON.addPair("name", dumpJSONNodePath(node), json);
+  json := JSON.addPair("restriction",
+    JSON.makeString(SCodeDump.restrictionStringPP(SCodeUtil.getClassRestriction(InstNode.definition(node)))), json);
+  json := JSON.addPair("unexpanded", JSON.makeBoolean(true), json);
+end dumpJSONPartialClass;
 
 function dumpJSONSCodeElementType
   input SCode.Element elem;

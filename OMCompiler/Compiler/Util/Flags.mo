@@ -1500,6 +1500,9 @@ constant ConfigFlag WARN_NON_STANDARD_MODELICA = CONFIG_FLAG(176, "warnNonStanda
 constant ConfigFlag MAX_ARRAY_EXPANSION = CONFIG_FLAG(177, "maxArrayExpansion",
   NONE(), EXTERNAL(), INT_FLAG(256), NONE(),
   "Sets the maximum array size that the new backend expands into elements (default 256).");
+constant ConfigFlag INSTANCE_API_DEPTH = CONFIG_FLAG(178, "instanceAPIDepth",
+  NONE(), EXTERNAL(), INT_FLAG(0), NONE(),
+  "Sets the number of component levels that getModelInstance expands the classes of model and block components for (default 0, all levels).");
 
 function getFlags
   "Loads the flags with getGlobalRoot. Assumes flags have been loaded."

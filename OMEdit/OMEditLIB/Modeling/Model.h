@@ -784,6 +784,9 @@ private:
     bool isType() const;
     bool isDerivedType() const;
     bool isPartial() const;
+    bool isUnexpanded() const {return mUnexpanded;}
+    void collectUnexpandedElements(QVector<Element*> &elements) const;
+    void expandElements();
     bool isParameter() const;
     QString getDirection() const;
     QString getComment() const {return mComment;}
@@ -829,6 +832,7 @@ private:
     QJsonObject mModelJson;
     QString mName;
     bool mMissing;
+    bool mUnexpanded = false;
     Dimensions mDims;
     QString mRestriction;
     std::unique_ptr<Prefixes> mpPrefixes;

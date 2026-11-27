@@ -3789,6 +3789,7 @@ bool OMCProxy::clearCommandLineOptions()
 void OMCProxy::setOMEditDebugFlag()
 {
   setCommandLineOptions("-d=omedit");
+  setCommandLineOptions(QString("--instanceAPIDepth=%1").arg(MainWindow::instance()->getNewApiDepth()));
 }
 
 bool OMCProxy::enableNewInstantiation()
