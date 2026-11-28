@@ -5761,6 +5761,15 @@ impure function getModelInstance
 external "builtin";
 end getModelInstance;
 
+impure function getModelInstanceComponent
+  "Dumps one component of a model instance, e.g. a.b, as a JSON string in the format that getModelInstance uses for a component."
+  input TypeName className;
+  input TypeName component;
+  input Boolean prettyPrint = false;
+  output String result;
+external "builtin";
+end getModelInstanceComponent;
+
 impure function getModelInstanceAnnotation
   "Dumps the annotation of a model using the same JSON format as getModelInstance."
   input TypeName className;

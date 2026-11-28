@@ -48,6 +48,7 @@ GetModelInstanceConnection5.mos \
 GetModelInstanceConnection6.mos \
 GetModelInstanceContext1.mos \
 GetModelInstanceContext2.mos \
+GetModelInstanceComponent1.mos \
 GetModelInstanceDepth1.mos \
 GetModelInstanceDerived1.mos \
 GetModelInstanceDerived2.mos \

@@ -4766,6 +4766,26 @@ QJsonObject OMCProxy::getModelInstance(const QString &className, const QString &
 }
 
 /*!
+ * \brief OMCProxy::getModelInstanceComponent
+ * Returns the JSON of one component of a model instance, e.g. a.b.
+ * \param className
+ * \param component
+ * \return
+ */
+QJsonObject OMCProxy::getModelInstanceComponent(const QString &className, const QString &component)
+{
+  QElapsedTimer timer;
+  timer.start();
+  const QString componentJson = mpOMCInterface->getModelInstanceComponent(className, component, false);
+  if (MainWindow::instance()->isNewApiProfiling()) {
+    double elapsed = (double)timer.elapsed() / 1000.0;
+    MainWindow::instance()->writeNewApiProfiling(QString("Time for getModelInstanceComponent(%1, %2) %3 secs").arg(className, component, QString::number(elapsed, 'f', 6)));
+  }
+  printMessagesStringInternal();
+  return QJsonDocument::fromJson(componentJson.toUtf8()).object();
+}
+
+/*!
  * \brief OMCProxy::modifierToJSON
  * Converts the modifier to JSON format.
  * \param modifier

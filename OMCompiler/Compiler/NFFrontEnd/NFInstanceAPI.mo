@@ -242,6 +242,26 @@ algorithm
   execStat("NFInstanceAPI.dumpJSONInstanceTree");
 end buildModelInstanceJSON;
 
+public function buildModelInstanceComponentJSON
+  "Instantiates the given model and builds the JSON structure of one of its
+   components, as it is in the JSON of the model. --instanceAPIDepth counts
+   from that component."
+  input Absyn.Program absynProgram;
+  input Option<SCode.Program> scodeProgram;
+  input Absyn.Path classPath;
+  input Absyn.Path componentPath;
+  output JSON json;
+protected
+  InstNode node;
+  Option<Binding> binding;
+  InstanceTree cls;
+algorithm
+  (_, InstanceTree.COMPONENT(node, binding, cls)) := instantiateModelInstance(absynProgram,
+    scodeProgram, classPath, Absyn.Path.IDENT("__NoContext"), "", AbsynUtil.pathToStringList(componentPath));
+  json := dumpJSONComponent(node, binding, cls);
+  execStat("NFInstanceAPI.dumpJSONComponent");
+end buildModelInstanceComponentJSON;
+
 public function buildInstanceDiagram
   "Instantiates the given model like getModelInstance and returns its UML object
    diagram, see getInstanceDiagram."
@@ -268,6 +288,7 @@ protected function instantiateModelInstance
   input Absyn.Path classPath;
   input Absyn.Path contextPath;
   input String modifier;
+  input list<String> componentPath = {} "Builds the instance tree of this component only.";
   output InstNode cls_node;
   output InstanceTree inst_tree;
 protected
@@ -295,7 +316,8 @@ algorithm
 
   cls_node := Inst.instantiateRootClass(cls_node, context, mod);
   execStat("Inst.instantiateRootClass");
-  inst_tree := buildInstanceTree(cls_node);
+  inst_tree := if listEmpty(componentPath) then buildInstanceTree(cls_node)
+               else buildInstanceTreeOfComponent(cls_node, componentPath);
   execStat("NFInstanceAPI.buildInstanceTree");
   Inst.instExpressions(cls_node, context = context, settings = inst_settings);
   Inst.updateImplicitVariability(cls_node, Flags.isSet(Flags.EVAL_PARAM), context);
@@ -731,6 +753,22 @@ algorithm
         fail();
   end match;
 end buildInstanceTree;
+
+function buildInstanceTreeOfComponent
+  input InstNode root;
+  input list<String> componentPath;
+  output InstanceTree tree;
+protected
+  InstNode node = root, cls_node = root;
+algorithm
+  for name in componentPath loop
+    node := Class.lookupElement(name, InstNode.getClass(InstNode.resolveInner(cls_node)));
+    true := InstNode.isComponent(node);
+    cls_node := InstNode.classScope(InstNode.resolveOuter(node));
+  end for;
+
+  tree := buildInstanceTreeComponent(node, 0);
+end buildInstanceTreeOfComponent;
 
 function buildInstanceTreeElements
   input SCode.Element classDefinition;

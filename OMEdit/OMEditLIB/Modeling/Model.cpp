@@ -2024,8 +2024,8 @@ namespace ModelInstance
   /*!
    * \brief Model::expandElements
    * Loads the classes of the components that omc left out because of --instanceAPIDepth.
-   * They are taken from one instance of the root class without the limit, so that the
-   * modifiers and redeclarations of the enclosing components apply to them.
+   * They are taken from the instance of the root class, so that the modifiers and
+   * redeclarations of the enclosing components apply to them.
    */
   void Model::expandElements()
   {
@@ -2043,14 +2043,12 @@ namespace ModelInstance
       }
       pRootModel = pRootModel->getParentElement()->getParentModel();
     }
+    if (path.isEmpty()) {
+      return;
+    }
 
     OMCProxy *pOMCProxy = MainWindow::instance()->getOMCProxy();
-    pOMCProxy->setCommandLineOptions("--instanceAPIDepth=0");
-    QJsonObject modelJson = pOMCProxy->getModelInstance(pRootModel->getName());
-    pOMCProxy->setOMEditDebugFlag();
-    foreach (const QString &name, path) {
-      modelJson = findComponentJson(modelJson, name).value("type").toObject();
-    }
+    const QJsonObject modelJson = pOMCProxy->getModelInstanceComponent(pRootModel->getName(), path.join(".")).value("type").toObject();
 
     foreach (auto pElement, unexpanded) {
       const QJsonObject json = findComponentJson(modelJson, pElement->getName()).value("type").toObject();

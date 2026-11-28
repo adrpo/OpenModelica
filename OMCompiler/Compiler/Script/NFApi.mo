@@ -879,6 +879,24 @@ algorithm
   end try;
 end getModelInstance;
 
+function getModelInstanceComponent
+  input Absyn.Path classPath;
+  input Absyn.Path componentPath;
+  input Boolean prettyPrint;
+  output Values.Value res;
+protected
+  JSON json;
+algorithm
+  try
+    json := NFInstanceAPI.buildModelInstanceComponentJSON(SymbolTable.getAbsyn(), SOME(SymbolTable.getSCode()), classPath, componentPath);
+    res := Values.STRING(JSON.toString(json, prettyPrint));
+    Inst.clearCaches();
+  else
+    Inst.clearCaches();
+    fail();
+  end try;
+end getModelInstanceComponent;
+
 function getInstanceDiagram
   "Returns the UML instance diagram of a model, see NFInstanceAPI.instanceDiagram,
    or writes it to a file and returns its name."
