@@ -266,7 +266,8 @@ constant list<Flags.DebugFlag> allDebugFlags = {
   Flags.NF_SCRIPTING,
   Flags.HOMOTOPY_IN_RESIDUALS,
   Flags.TIME_INVARIANT_BLOCKS,
-  Flags.PARAMETER_DIVISORS
+  Flags.PARAMETER_DIVISORS,
+  Flags.INSTANCE_API_FOCUS
 };
 
 protected

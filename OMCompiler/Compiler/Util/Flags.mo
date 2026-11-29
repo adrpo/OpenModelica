@@ -593,6 +593,8 @@ constant DebugFlag TIME_INVARIANT_BLOCKS = DEBUG_FLAG(205, "timeInvariantBlocks"
   "Solves the blocks whose values cannot change during the simulation in the initialization and at events, not at every step.");
 constant DebugFlag PARAMETER_DIVISORS = DEBUG_FLAG(206, "parameterDivisors", EXTERNAL(), true,
   "Checks the divisors that only depend on parameters once after the parameter equations, not at each division.");
+constant DebugFlag INSTANCE_API_FOCUS = DEBUG_FLAG(207, "instanceAPIFocus", EXTERNAL(), true,
+  "Makes getModelInstanceComponent instantiate only the component and the components it depends on, not the whole class.");
 
 public
 // CONFIGURATION FLAGS

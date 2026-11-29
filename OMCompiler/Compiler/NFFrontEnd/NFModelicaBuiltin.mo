@@ -6059,6 +6059,14 @@ impure function getModelInstanceReference
 external "builtin";
 end getModelInstanceReference;
 
+impure function getModelInstanceComponentReference
+  "Like getModelInstanceComponent, but returns an integer handle to an in-memory structure instead of a JSON string (see getModelInstanceReference)."
+  input TypeName className;
+  input TypeName component;
+  output Integer handle;
+external "builtin";
+end getModelInstanceComponentReference;
+
 impure function getModelInstanceAnnotationReference
   "Like getModelInstanceAnnotation, but returns an integer handle to an
    in-memory structure instead of a JSON string (see getModelInstanceReference)."

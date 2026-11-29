@@ -86,6 +86,7 @@ void InstanceDepthTest::initTestCase()
 {
   MainWindow::instance()->setNewApiProfiling(true);
   MainWindow::instance()->setNewApiDepth(qEnvironmentVariable("OMEDIT_BENCH_DEPTH", "1").toInt());
+  MainWindow::instance()->setNewApiNoJson(qEnvironmentVariable("OMEDIT_BENCH_NOJSON", "0").toInt() != 0);
   MainWindow::instance()->getOMCProxy()->setOMEditDebugFlag();
 
   QVector<QPair<QString, QString> > libraries;

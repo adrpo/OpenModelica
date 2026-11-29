@@ -964,6 +964,25 @@ algorithm
   end try;
 end getModelInstanceReference;
 
+function getModelInstanceComponentReference
+  "Like getModelInstanceComponent, but returns a handle to the JSON structure
+   in memory, see getModelInstanceReference."
+  input Absyn.Path classPath;
+  input Absyn.Path componentPath;
+  output Values.Value res;
+protected
+  JSON json;
+algorithm
+  try
+    json := NFInstanceAPI.buildModelInstanceComponentJSON(SymbolTable.getAbsyn(), SOME(SymbolTable.getSCode()), classPath, componentPath);
+    res := Values.INTEGER(NFInstanceAPI.storeModelInstanceReference(JSON.toListForm(json)));
+    Inst.clearCaches();
+  else
+    Inst.clearCaches();
+    fail();
+  end try;
+end getModelInstanceComponentReference;
+
 function getModelInstanceIconReference
   "Like getModelInstanceReference, but stores only what an icon renderer reads:
    the class' Icon with its extends chain, and the locally declared connector

@@ -255,9 +255,21 @@ protected
   InstNode node;
   Option<Binding> binding;
   InstanceTree cls;
+  list<String> path = AbsynUtil.pathToStringList(componentPath);
 algorithm
-  (_, InstanceTree.COMPONENT(node, binding, cls)) := instantiateModelInstance(absynProgram,
-    scodeProgram, classPath, Absyn.Path.IDENT("__NoContext"), "", AbsynUtil.pathToStringList(componentPath));
+  if Flags.isSet(Flags.INSTANCE_API_FOCUS) then
+    Inst.setFocus(path);
+  end if;
+
+  try
+    (_, InstanceTree.COMPONENT(node, binding, cls)) := instantiateModelInstance(absynProgram,
+      scodeProgram, classPath, Absyn.Path.IDENT("__NoContext"), "", path);
+    Inst.setFocus({});
+  else
+    Inst.setFocus({});
+    fail();
+  end try;
+
   json := dumpJSONComponent(node, binding, cls);
   execStat("NFInstanceAPI.dumpJSONComponent");
 end buildModelInstanceComponentJSON;
@@ -292,7 +304,8 @@ protected function instantiateModelInstance
   output InstNode cls_node;
   output InstanceTree inst_tree;
 protected
-  InstNode top;
+  InstNode top, comp_node;
+  list<InstNode> path_nodes = {};
   InstContext.Type context;
   InstSettings inst_settings;
   Modifier mod;
@@ -316,12 +329,30 @@ algorithm
 
   cls_node := Inst.instantiateRootClass(cls_node, context, mod);
   execStat("Inst.instantiateRootClass");
-  inst_tree := if listEmpty(componentPath) then buildInstanceTree(cls_node)
-               else buildInstanceTreeOfComponent(cls_node, componentPath);
+  if listEmpty(componentPath) then
+    inst_tree := buildInstanceTree(cls_node);
+  else
+    (inst_tree, path_nodes) := buildInstanceTreeOfComponent(cls_node, componentPath);
+  end if;
   execStat("NFInstanceAPI.buildInstanceTree");
   Inst.instExpressions(cls_node, context = context, settings = inst_settings);
   Inst.updateImplicitVariability(cls_node, Flags.isSet(Flags.EVAL_PARAM), context);
   execStat("Inst.instExpressions");
+
+  if Inst.hasFocus() then
+    // The classes on the path only have some of their components, so only
+    // the components of the path are typed, for their dimensions. What the
+    // component refers to is typed when needed.
+    for n in path_nodes loop
+      Typing.typeComponentTry(n, context);
+    end for;
+
+    InstanceTree.COMPONENT(node = comp_node) := inst_tree;
+    execStat("Typing.typeComponents");
+    Typing.typeComponentBinding(comp_node, context);
+    execStat("Typing.typeBinding");
+    return;
+  end if;
 
   Typing.typeClassType(cls_node, NFBinding.EMPTY_BINDING, context, cls_node);
   Typing.typeComponents(cls_node, context);
@@ -758,14 +789,18 @@ function buildInstanceTreeOfComponent
   input InstNode root;
   input list<String> componentPath;
   output InstanceTree tree;
+  output list<InstNode> pathNodes = {} "The components of the path, the first one first.";
 protected
   InstNode node = root, cls_node = root;
 algorithm
   for name in componentPath loop
     node := Class.lookupElement(name, InstNode.getClass(InstNode.resolveInner(cls_node)));
     true := InstNode.isComponent(node);
+    pathNodes := node :: pathNodes;
     cls_node := InstNode.classScope(InstNode.resolveOuter(node));
   end for;
+
+  pathNodes := listReverseInPlace(pathNodes);
 
   tree := buildInstanceTreeComponent(node, 0);
 end buildInstanceTreeOfComponent;
