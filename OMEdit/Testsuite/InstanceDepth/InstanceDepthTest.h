@@ -41,7 +41,8 @@
 /*!
  * \brief The InstanceDepthTest class
  * Opens a diagram with --instanceAPIDepth and prints the instance API profile.
- * OMEDIT_BENCH_LIBS, OMEDIT_BENCH_MODEL and OMEDIT_BENCH_DEPTH select what is opened.
+ * OMEDIT_BENCH_LIBS, OMEDIT_BENCH_FILE, OMEDIT_BENCH_MODEL and OMEDIT_BENCH_DEPTH select what is opened.
+ * OMEDIT_BENCH_IMAGES is a directory that gets the images of the diagrams, to compare the depths.
  */
 class InstanceDepthTest: public QObject
 {
@@ -50,6 +51,7 @@ class InstanceDepthTest: public QObject
 private slots:
   void initTestCase();
   void openDiagram();
+  void exportImages();
   void showElement();
   void cleanupTestCase();
 };

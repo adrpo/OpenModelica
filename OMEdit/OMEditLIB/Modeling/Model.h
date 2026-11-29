@@ -833,6 +833,7 @@ private:
     QString mName;
     bool mMissing;
     bool mUnexpanded = false;
+    bool mElementsExpanded = false;
     Dimensions mDims;
     QString mRestriction;
     std::unique_ptr<Prefixes> mpPrefixes;
@@ -859,6 +860,7 @@ private:
     Element *getTopLevelParentElement() const;
     void setModel(Model *pModel) {mpModel = pModel;}
     Model *getModel() const {return mpModel;}
+    Model *getExpandedModel() const;
     Modifier *getModifier() const {return mpModifier;}
     QPair<QString, bool> getVariableValue(QStringList variables);
     QPair<QString, bool> getModifierValueFromType(QStringList modifierNames);

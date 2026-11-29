@@ -2029,6 +2029,10 @@ namespace ModelInstance
    */
   void Model::expandElements()
   {
+    if (mElementsExpanded) {
+      return;
+    }
+    mElementsExpanded = true;
     QVector<Element*> unexpanded;
     collectUnexpandedElements(unexpanded);
     if (unexpanded.isEmpty()) {
@@ -2397,7 +2401,7 @@ namespace ModelInstance
         variables.removeFirst();
         if (variables.isEmpty()) {
           return pElement->getType();
-        } else if (pElement->getModel()) {
+        } else if (pElement->getExpandedModel()) {
           return pElement->getModel()->getVariableType(variables);
         } else {
           return "";
@@ -2440,7 +2444,7 @@ namespace ModelInstance
                 ? &static_cast<const Element*>(pElement)->getValue()
                 : &static_cast<const Element*>(pElement)->getBinding();
           } else {
-            if (!pElement->getModel()) {
+            if (!pElement->getExpandedModel()) {
               return nullptr;
             }
             return pElement->getModel()->getVariableValueOrBinding(StringHandler::removeFirstWordBeforeDot(variableName), value);
@@ -2485,7 +2489,7 @@ namespace ModelInstance
       if (!model) break;
       e = model->lookupElement(part.getName(false));
       if (!e) break;
-      model = e->getModel();
+      model = e->getExpandedModel();
     }
 
     return e;
@@ -2779,7 +2783,7 @@ namespace ModelInstance
       }
     }
 
-    if (mpModel) {
+    if (getExpandedModel()) {
       value = mpModel->getVariableValue(variables);
       if (value.second) {
         return value;
@@ -2787,6 +2791,18 @@ namespace ModelInstance
     }
 
     return value;
+  }
+
+  /*!
+   * \brief Element::getExpandedModel
+   * Returns the class of the element. Loads it first if omc left it out because of --instanceAPIDepth.
+   */
+  Model *Element::getExpandedModel() const
+  {
+    if (mpModel && mpModel->isUnexpanded() && mpParentModel) {
+      mpParentModel->expandElements();
+    }
+    return mpModel;
   }
 
   /*!

@@ -39,6 +39,7 @@
 #include "Modeling/LibraryTreeWidget.h"
 #include "Modeling/ModelWidgetContainer.h"
 #include "Modeling/Model.h"
+#include "Modeling/Commands.h"
 #include "OMC/OMCProxy.h"
 #include "Util/Utilities.h"
 
@@ -90,6 +91,9 @@ void InstanceDepthTest::initTestCase()
   MainWindow::instance()->getOMCProxy()->setOMEditDebugFlag();
 
   QVector<QPair<QString, QString> > libraries;
+  if (!qEnvironmentVariable("OMEDIT_BENCH_FILE").isEmpty()) {
+    MainWindow::instance()->getLibraryWidget()->openFile(qEnvironmentVariable("OMEDIT_BENCH_FILE"));
+  }
   foreach (const QString &library, qEnvironmentVariable("OMEDIT_BENCH_LIBS", "Modelica").split(',')) {
     libraries.append(qMakePair(library, QString("default")));
   }
@@ -130,6 +134,98 @@ void InstanceDepthTest::openDiagram()
   }
   fflush(stdout);
   QVERIFY(expanded.value(0) > 0);
+}
+
+static void saveImage(GraphicsView *pGraphicsView, const QString &fileName)
+{
+  // The scene is drawn, not the view: the size and the zoom of a view that is not shown mean nothing.
+  const qreal scale = 4;
+  const QRectF rect = pGraphicsView->scene()->itemsBoundingRect();
+  QImage image(rect.isEmpty() ? QSize(1, 1) : (rect.size() * scale).toSize(), QImage::Format_ARGB32_Premultiplied);
+  image.fill(QColor(Qt::white));
+  if (!rect.isEmpty()) {
+    QPainter painter(&image);
+    painter.setRenderHint(QPainter::Antialiasing);
+    pGraphicsView->scene()->render(&painter, QRectF(QPointF(0, 0), rect.size() * scale), rect);
+  }
+  image.mirrored(false, true).save(fileName);
+}
+
+static void saveImages(ModelWidget *pModelWidget, const QString &tag)
+{
+  const QString base = QString("%1/%2_%3").arg(qEnvironmentVariable("OMEDIT_BENCH_IMAGES"), benchModel(), tag);
+  saveImage(pModelWidget->getIconGraphicsView(), base + "_icon.png");
+  saveImage(pModelWidget->getDiagramGraphicsView(), base + "_diagram.png");
+}
+
+static QStringList modelComponentNames(ModelInstance::Model *pModel, int max)
+{
+  QStringList names;
+  QVector<ModelInstance::Element*> components;
+  collectComponents(pModel, components);
+  foreach (auto pElement, components) {
+    if (names.size() < max && !pElement->getModel()->isConnector() && !pElement->getModel()->isType() && !pElement->getModel()->isRecord()) {
+      names.append(pElement->getName());
+    }
+  }
+  return names;
+}
+
+void InstanceDepthTest::exportImages()
+{
+  if (qEnvironmentVariable("OMEDIT_BENCH_IMAGES").isEmpty()) {
+    return;
+  }
+  LibraryTreeItem *pLibraryTreeItem = MainWindow::instance()->getLibraryWidget()->getLibraryTreeModel()->findLibraryTreeItem(benchModel());
+  QVERIFY(pLibraryTreeItem && pLibraryTreeItem->getModelWidget());
+  ModelWidget *pModelWidget = pLibraryTreeItem->getModelWidget();
+  const int max = qEnvironmentVariable("OMEDIT_BENCH_IMAGES_MAX", "6").toInt();
+
+  saveImages(pModelWidget, "root");
+  foreach (const QString &name, modelComponentNames(pModelWidget->getModelInstance(), max)) {
+    ModelInstance::Element *pElement = pModelWidget->getModelInstance()->lookupElement(name);
+    QVERIFY(pElement && pElement->getModel());
+    pModelWidget->showElement(pElement->getModel(), true);
+    saveImages(pModelWidget, name);
+    foreach (const QString &child, modelComponentNames(pElement->getModel(), 2)) {
+      ModelInstance::Element *pChild = pElement->getModel()->lookupElement(child);
+      QVERIFY(pChild && pChild->getModel());
+      pModelWidget->showElement(pChild->getModel(), true);
+      saveImages(pModelWidget, name + "." + child);
+      QMetaObject::invokeMethod(pModelWidget, "backElement");
+    }
+    QMetaObject::invokeMethod(pModelWidget, "exitElement");
+    QVERIFY(!pModelWidget->isElementMode());
+  }
+
+  // OMEDIT_BENCH_TOGGLE is <modifier>=<value>, set while the component OMEDIT_BENCH_TOGGLE_IN is shown.
+  const QString toggle = qEnvironmentVariable("OMEDIT_BENCH_TOGGLE");
+  if (toggle.isEmpty()) {
+    return;
+  }
+  const QString in = qEnvironmentVariable("OMEDIT_BENCH_TOGGLE_IN");
+  if (!in.isEmpty()) {
+    pModelWidget->showElement(pModelWidget->getModelInstance()->lookupElement(in)->getModel(), true);
+  }
+  ModelInfo oldModelInfo = pModelWidget->createModelInfo();
+  QVERIFY(MainWindow::instance()->getOMCProxy()->setElementModifierValue(benchModel(), toggle.section('=', 0, 0), "=" + toggle.section('=', 1)));
+  ModelInfo newModelInfo = pModelWidget->createModelInfo();
+  pModelWidget->getUndoStack()->push(new OMCUndoCommand(pModelWidget->getLibraryTreeItem(), oldModelInfo, newModelInfo, "toggle"));
+  pModelWidget->updateModelText();
+  printf("BENCH after toggle: element mode %d\n", pModelWidget->isElementMode() ? 1 : 0);
+  fflush(stdout);
+  saveImages(pModelWidget, "toggled_view");
+  if (pModelWidget->isElementMode()) {
+    QMetaObject::invokeMethod(pModelWidget, "exitElement");
+  }
+  saveImages(pModelWidget, "toggled_root");
+  foreach (const QString &name, modelComponentNames(pModelWidget->getModelInstance(), max)) {
+    ModelInstance::Element *pElement = pModelWidget->getModelInstance()->lookupElement(name);
+    QVERIFY(pElement && pElement->getModel());
+    pModelWidget->showElement(pElement->getModel(), true);
+    saveImages(pModelWidget, "toggled_" + name);
+    QMetaObject::invokeMethod(pModelWidget, "exitElement");
+  }
 }
 
 void InstanceDepthTest::showElement()
